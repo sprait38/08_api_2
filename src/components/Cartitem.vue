@@ -9,7 +9,7 @@
 <template>
   <li class="cart__item product">
     <div class="product__pic">
-      <img :src="item.product.image" width="120" height="120" alt="item.product.title">
+      <img :src="item.product.image" width="120" height="120" :alt="item.product.title">
     </div>
     <h3 class="product__title">
       {{ item.product.title }}
@@ -33,7 +33,7 @@
     <b class="product__price">
       {{ (item.amount * item.product.price) | numberFormat }} ₽
     </b>
-    <button class="product__del button-del" type="button" aria-label="Удалить товар из корзины" @click=" deleteFromCart(item.product.id)">
+    <button class="product__del button-del" type="button" aria-label="Удалить товар из корзины" @click="deleteFromCart(item.productId)">
       <svg width="20" height="20" fill="currentColor">
         <use xlink:href="#icon-close"></use>
       </svg>
@@ -60,22 +60,17 @@ export default {
     },
   },
   methods: {
-    // eslint-disable-next-line no-undef
     ...mapActions(['deleteCartProduct']),
-    deleteFromCart() {
-      this.productDeleting = true;
-      this.deleteCartProduct(this.item.product.id)
-        .then(() => {
-          this.productDeleting = false;
-        });
+    deleteFromCart(productId) {
+      this.deleteCartProduct(productId);
     },
     increment() {
-      // eslint-disable-next-line no-plusplus
-      this.amount++;
+      this.amount += 1;
     },
     decrement() {
-      // eslint-disable-next-line no-plusplus
-      this.amount--;
+      if (this.amount > 1) {
+        this.amount -= 1;
+      }
     },
   },
 };

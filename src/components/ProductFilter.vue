@@ -32,7 +32,7 @@
       <fieldset class="form__block">
         <legend class="form__legend">Категория</legend>
         <label class="form__label form__label--select">
-          <select class="form__select" type="text" v-model.number="currentCategoryId">
+          <select class="form__select" v-model.number="currentCategoryId">
             <option value="0">Все категории</option>
             <option :value="category.id" v-for="category in categories" :key="category.id">{{ category.title }}</option>
           </select>
@@ -41,7 +41,7 @@
       <fieldset class="form__block">
         <legend class="form__legend">Цвет</legend>
         <ul class="colors">
-          <li class="colors__item" :value="colory.id" v-for="colory in colors" :key="colory.id">
+          <li class="colors__item" v-for="colory in colors" :key="colory.id">
             <label class="colors__label">
               <input class="colors__radio sr-only" type="radio" name="colorsId" :value="colory.id" v-model.number="currentColor">
               <span class="colors__value" :style="`background-color: ${colory.code}`"></span>
@@ -165,6 +165,10 @@ export default {
       this.$emit('update:colorsId', this.currentColor);
     },
     reset() {
+      this.currentPriceFrom = 0;
+      this.currentPriceTo = 0;
+      this.currentCategoryId = 0;
+      this.currentColor = 0;
       this.$emit('update:priceFrom', 0);
       this.$emit('update:priceTo', 0);
       this.$emit('update:categoryId', 0);

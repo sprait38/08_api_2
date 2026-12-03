@@ -21,7 +21,7 @@
         Корзина
       </h1>
       <span class="content__info">
-        {{$store.state.cartProducts.length}} товар
+        {{ cartCountText }}
       </span>
     </div>
 
@@ -31,6 +31,9 @@
           <ul class="cart__list">
             <CartitemVue v-for="item in products" :key="item.productId" :item="item"/>
           </ul>
+          <p v-if="!products.length" class="cart__desc">
+            В корзине пока нет товаров
+          </p>
         </div>
 
         <div class="cart__block">
@@ -38,10 +41,10 @@
             Мы&nbsp;посчитаем стоимость доставки на&nbsp;следующем этапе
           </p>
           <p class="cart__price">
-            Итого: <span>{{totalPrace | numberFormat}} ₽</span>
+            Итого: <span>{{ totalPrice | numberFormat }} ₽</span>
           </p>
 
-          <router-link tag="button" :to="{name: 'order'}" class="cart__button button button--primery" type="submit" >
+          <router-link v-if="products.length" :to="{name: 'order'}" class="cart__button button button--primery">
             Оформить заказ
           </router-link>
         </div>
@@ -51,6 +54,7 @@
 </template>
 <script>
 import numberFormat from '@/helpers/numberFormat';
+import pluralize from '@/helpers/pluralize';
 import CartitemVue from '@/components/Cartitem.vue';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { mapGetters } from 'vuex';
@@ -59,7 +63,10 @@ export default {
   filters: { numberFormat },
   components: { CartitemVue },
   computed: {
-    ...mapGetters({ products: 'cartDetailProducts', totalPrace: 'cartTotalPrice' }),
+    ...mapGetters({ products: 'cartDetailProducts', totalPrice: 'cartTotalPrice' }),
+    cartCountText() {
+      return `${this.products.length} ${pluralize(this.products.length, ['товар', 'товара', 'товаров'])}`;
+    },
   },
 };
 </script>

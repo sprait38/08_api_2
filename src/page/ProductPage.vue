@@ -6,7 +6,11 @@
   <main class="content container" v-if="productLoading">Загрузка товаров...
     <loader object="#ff9633" color1="#ffffff" color2="#17fd3d" size="5" speed="2" bg="#343a40" objectbg="#999793" opacity="80" disableScrolling="false" name="dots"></loader>
   </main>
-  <main class="content container" v-else-if="!productData">Произошла ошибка при загрзке товара</main>
+  <main class="content container" v-else-if="productLoadingFailed">
+    Произошла ошибка при загрузке товара
+    <button @click.prevent="loadProduct">Попробуйте еще раз</button>
+  </main>
+  <main class="content container" v-else-if="!productData">Товар не найден</main>
   <main class="content container" v-else>
     <div class="content__top">
       <ul class="breadcrumbs">
@@ -16,7 +20,7 @@
           </router-link>
         </li>
         <li class="breadcrumbs__item">
-          <router-link class="breadcrumbs__link" href="#" :to="{ name: 'main' }">
+          <router-link class="breadcrumbs__link" :to="{ name: 'main' }">
             {{ category.title }}
           </router-link>
         </li>
@@ -31,7 +35,7 @@
     <section class="item">
       <div class="item__pics pics">
         <div class="pics__wrapper">
-          <img width="570" height="570" :src="product.image.file.url" :alt="product.title">
+          <img width="570" height="570" :src="productImage" :alt="product.title">
         </div>
       </div>
 
@@ -111,7 +115,7 @@
                   </svg>
                 </button>
 
-                <input type="text" v-model.number="productAmount">
+                <input type="text" v-model.number="productAmount" @change="normalizeAmount">
 
                 <button type="button" aria-label="Добавить один товар" @click="increment()">
                   <svg width="12" height="12" fill="currentColor">
@@ -125,7 +129,8 @@
               </button>
             </div>
             <div v-show="productAdded">Товар добавлен в корзину</div>
-            <div v-show="productAddSending">Добовляем товар в корзину...</div>
+            <div v-show="productAddSending">Добавляем товар в корзину...</div>
+            <div v-show="productAddError">Не удалось добавить товар в корзину. Попробуйте еще раз</div>
           </form>
         </div>
       </div>
@@ -194,7 +199,6 @@
   </main>
 </template>
 <script>
-import gotoPage from '@/helpers/gotoPage';
 import numberFormat from '@/helpers/numberFormat';
 import axios from 'axios';
 // eslint-disable-next-line import/no-extraneous-dependencies
@@ -206,10 +210,11 @@ export default {
     return {
       productAmount: 1,
       productData: null,
-      productLoading: false,
+      productLoading: true,
       productLoadingFailed: false,
       productAdded: false,
       productAddSending: false,
+      productAddError: false,
     };
   },
 
@@ -220,35 +225,51 @@ export default {
     product() {
       return this.productData;
     },
+    productImage() {
+      const image = this.productData && this.productData.image;
+      return image && image.file ? image.file.url : '';
+    },
     category() {
-      return this.productData.category;
+      return this.productData && this.productData.category
+        ? this.productData.category
+        : { title: '' };
     },
   },
   methods: {
     ...mapActions(['addProductToCart']),
-    gotoPage,
     increment() {
-      // eslint-disable-next-line no-plusplus
-      this.productAmount++;
+      this.productAmount += 1;
     },
     decrement() {
-      // eslint-disable-next-line no-plusplus
-      this.productAmount--;
+      if (this.productAmount > 1) {
+        this.productAmount -= 1;
+      }
+    },
+    normalizeAmount() {
+      const amount = parseInt(this.productAmount, 10);
+      this.productAmount = Number.isNaN(amount) || amount < 1 ? 1 : amount;
     },
     addToCart() {
+      this.normalizeAmount();
       this.productAdded = false;
+      this.productAddError = false;
       this.productAddSending = true;
       this.addProductToCart({ productId: this.product.id, amount: this.productAmount })
         .then(() => {
           this.productAdded = true;
+        })
+        .catch(() => {
+          this.productAddError = true;
+        })
+        .then(() => {
           this.productAddSending = false;
         });
     },
     loadProduct() {
       this.productLoading = true;
       this.productLoadingFailed = false;
-      clearTimeout(this.LoadProductTimer);
-      this.LoadProductTimer = setTimeout(() => {
+      clearTimeout(this.loadProductTimer);
+      this.loadProductTimer = setTimeout(() => {
         axios
         // eslint-disable-next-line quotes
           .get(`${API_BASE_URL}/api/products/${this.$route.params.id}`)
@@ -258,7 +279,7 @@ export default {
           .catch(() => this.productLoadingFailed = true)
         // eslint-disable-next-line no-return-assign
           .then(() => this.productLoading = false);
-      }, 5000);
+      }, 500);
     },
   },
   watch: {

@@ -4,7 +4,7 @@
 <!-- eslint-disable import/no-extraneous-dependencies -->
 <!-- eslint-disable max-len -->
 <template>
-<main class="content container">
+  <main class="content container" v-if="orderInfo">
     <div class="content__top">
       <ul class="breadcrumbs">
         <li class="breadcrumbs__item">
@@ -18,19 +18,19 @@
           </router-link>
         </li>
         <li class="breadcrumbs__item">
-          <router-link class="breadcrumbs__link" :to="{ name: 'orderInfo' }">
+          <router-link class="breadcrumbs__link" :to="{ name: 'order' }">
             Оформление заказа
           </router-link>
         </li>
       </ul>
 
       <h1 class="content__title">
-        Заказ оформлен <span>№{{$store.state.orderInfo.basket.id }}</span>
+        Заказ оформлен <span>№{{ orderNumber }}</span>
       </h1>
     </div>
 
     <section class="cart">
-      <form class="cart__form form" action="#" method="POST">
+      <form class="cart__form form" action="#" method="POST" @submit.prevent>
         <div class="cart__field">
           <p class="cart__message">
             Благодарим за&nbsp;выбор нашего магазина. На&nbsp;Вашу почту придет письмо с&nbsp;деталями заказа.
@@ -43,7 +43,7 @@
                 Получатель
               </span>
               <span class="dictionary__value">
-                {{$store.state.orderInfo.name }}
+                {{ orderInfo.name }}
               </span>
             </li>
             <li class="dictionary__item">
@@ -51,7 +51,7 @@
                 Адрес доставки
               </span>
               <span class="dictionary__value">
-                {{$store.state.orderInfo.address }}
+                {{ orderInfo.address }}
               </span>
             </li>
             <li class="dictionary__item">
@@ -59,7 +59,7 @@
                 Телефон
               </span>
               <span class="dictionary__value">
-                {{$store.state.orderInfo.phone }}
+                {{ orderInfo.phone }}
               </span>
             </li>
             <li class="dictionary__item">
@@ -67,7 +67,7 @@
                 Email
               </span>
               <span class="dictionary__value">
-                {{$store.state.orderInfo.email }}
+                {{ orderInfo.email }}
               </span>
             </li>
             <li class="dictionary__item">
@@ -83,37 +83,82 @@
 
         <div class="cart__block">
           <ul class="cart__orders">
-            <li class="cart__order" :value="item.id" v-for="item in items" :key="item.id" >
+            <li class="cart__order" v-for="item in items" :key="item.id">
               <h3>{{ item.product.title }}</h3>
-              <b>{{ item.product.price }}₽</b>
-              <span>Артикул: {{ item.quantity }}</span>
+              <b>{{ item.product.price | numberFormat }} ₽</b>
+              <span>Артикул: {{ item.product.id }} ({{ item.quantity }} шт.)</span>
             </li>
           </ul>
           <div class="cart__total">
-            <p>Доставка: <b>500 ₽</b></p>
-            <p>Итого: <b>{{ this.items.length }}</b> товара на сумму <b>{{$store.state.orderInfo.totalPrice}} ₽</b></p>
+            <p>Итого: <b>{{ itemsCountText }}</b> на сумму <b>{{ totalPrice | numberFormat }} ₽</b></p>
           </div>
         </div>
       </form>
     </section>
   </main>
+  <main class="content container" v-else-if="loadingFailed">
+    Не удалось загрузить информацию о заказе
+    <button @click.prevent="loadOrder">Попробуйте еще раз</button>
+  </main>
+  <main class="content container" v-else>
+    Загрузка заказа...
+  </main>
 </template>
 
 <script>
-// eslint-disable-next-line import/no-extraneous-dependencies, import/no-duplicates
-import { mapActions, mapState } from 'vuex';
+import numberFormat from '@/helpers/numberFormat';
+import pluralize from '@/helpers/pluralize';
 
 export default {
+  filters: { numberFormat },
+  data() {
+    return {
+      loadingFailed: false,
+    };
+  },
   computed: {
-    // eslint-disable-next-line no-undef
-    ...mapActions(['loadOrderInfo']),
-    ...mapState({ items: (state) => state.orderInfo.basket.items }),
+    orderInfo() {
+      return this.$store.state.orderInfo;
+    },
+    orderNumber() {
+      if (!this.orderInfo) {
+        return '';
+      }
+      return this.orderInfo.basket ? this.orderInfo.basket.id : this.orderInfo.id;
+    },
+    items() {
+      return this.orderInfo && this.orderInfo.basket && this.orderInfo.basket.items
+        ? this.orderInfo.basket.items
+        : [];
+    },
+    itemsCountText() {
+      return `${this.items.length} ${pluralize(this.items.length, ['товар', 'товара', 'товаров'])}`;
+    },
+    totalPrice() {
+      if (!this.orderInfo) {
+        return 0;
+      }
+      if (typeof this.orderInfo.totalPrice === 'number') {
+        return this.orderInfo.totalPrice;
+      }
+      return this.items.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+    },
   },
   created() {
-    if (this.$store.state.orderInfo && this.$store.state.orderInfo.id === this.$route.params.id) {
-      return;
-    }
-    this.$store.dispatch('loadOrderInfo', this.$route.params.id);
+    this.loadOrder();
+  },
+  methods: {
+    loadOrder() {
+      const orderId = this.$route.params.id;
+      if (this.orderInfo && String(this.orderInfo.id) === String(orderId)) {
+        return;
+      }
+      this.loadingFailed = false;
+      this.$store.dispatch('loadOrderInfo', orderId)
+        .catch(() => {
+          this.loadingFailed = true;
+        });
+    },
   },
 };
 </script>

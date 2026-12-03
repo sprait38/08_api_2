@@ -24,10 +24,10 @@
       </ul>
 
       <h1 class="content__title">
-        Корзина
+        Оформление заказа
       </h1>
       <span class="content__info">
-        {{$store.state.cartProducts.length}} товара
+        {{ cartCountText }}
       </span>
     </div>
 
@@ -52,7 +52,7 @@
             <ul class="cart__options options">
               <li class="options__item">
                 <label class="options__label">
-                  <input class="options__radio sr-only" type="radio" name="delivery" value="0" checked="">
+                  <input class="options__radio sr-only" type="radio" name="delivery" value="0" v-model.number="delivery">
                   <span class="options__value">
                     Самовывоз <b>бесплатно</b>
                   </span>
@@ -60,7 +60,7 @@
               </li>
               <li class="options__item">
                 <label class="options__label">
-                  <input class="options__radio sr-only" type="radio" name="delivery" value="500">
+                  <input class="options__radio sr-only" type="radio" name="delivery" value="500" v-model.number="delivery">
                   <span class="options__value">
                     Курьером <b>500 ₽</b>
                   </span>
@@ -72,7 +72,7 @@
             <ul class="cart__options options">
               <li class="options__item">
                 <label class="options__label">
-                  <input class="options__radio sr-only" type="radio" name="pay" value="card">
+                  <input class="options__radio sr-only" type="radio" name="pay" value="card" v-model="payment">
                   <span class="options__value">
                     Картой при получении
                   </span>
@@ -80,7 +80,7 @@
               </li>
               <li class="options__item">
                 <label class="options__label">
-                  <input class="options__radio sr-only" type="radio" name="pay" value="cash">
+                  <input class="options__radio sr-only" type="radio" name="pay" value="cash" v-model="payment">
                   <span class="options__value">
                     Наличными при получении
                   </span>
@@ -92,19 +92,19 @@
 
         <div class="cart__block">
           <ul class="cart__orders">
-            <li class="cart__order"  :value="product.id" v-for="product in products" :key="product.id">
-              <h3>{{product.product.title }}</h3>
-              <b>{{product.product.price | numberFormat }}₽</b>
-              <span>Артикул: {{product.amount}}</span>
+            <li class="cart__order" v-for="product in products" :key="product.productId">
+              <h3>{{ product.product.title }}</h3>
+              <b>{{ product.product.price | numberFormat }} ₽</b>
+              <span>Артикул: {{ product.product.id }} ({{ product.amount }} шт.)</span>
             </li>
           </ul>
 
           <div class="cart__total">
-            <p>Доставка: <b>500 ₽</b></p>
-            <p>Итого: <b>{{$store.state.cartProducts.length}}</b> товара на сумму <b>{{totalPrace | numberFormat}} ₽</b></p>
+            <p>Доставка: <b>{{ deliveryPrice | numberFormat }} ₽</b></p>
+            <p>Итого: <b>{{ cartCountText }}</b> на сумму <b>{{ totalWithDelivery | numberFormat }} ₽</b></p>
           </div>
 
-          <button class="cart__button button button--primery" type="submit">
+          <button class="cart__button button button--primery" type="submit" :disabled="orderSending">
             Оформить заказ
           </button>
         </div>
@@ -126,6 +126,7 @@ import axios from 'axios';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { mapGetters } from 'vuex';
 import numberFormat from '@/helpers/numberFormat';
+import pluralize from '@/helpers/pluralize';
 import { API_BASE_URL } from '../config';
 
 export default {
@@ -134,18 +135,40 @@ export default {
 
   data() {
     return {
-      formData: {},
+      formData: {
+        name: '',
+        address: '',
+        phone: '',
+        email: '',
+        comment: '',
+      },
       formError: {},
       formErrorMessage: '',
+      delivery: 0,
+      payment: 'card',
+      orderSending: false,
     };
   },
   computed: {
-    ...mapGetters({ products: 'cartDetailProducts', totalPrace: 'cartTotalPrice' }),
+    ...mapGetters({ products: 'cartDetailProducts', totalPrice: 'cartTotalPrice' }),
+    cartCountText() {
+      return `${this.products.length} ${pluralize(this.products.length, ['товар', 'товара', 'товаров'])}`;
+    },
+    deliveryPrice() {
+      return this.delivery;
+    },
+    totalWithDelivery() {
+      return this.totalPrice + this.deliveryPrice;
+    },
   },
   methods: {
     order() {
+      if (this.orderSending) {
+        return;
+      }
       this.formError = {};
-      this.formErrorMessage = {};
+      this.formErrorMessage = '';
+      this.orderSending = true;
       axios
         .post(`${API_BASE_URL}/api/orders`, {
           ...this.formData,
@@ -160,8 +183,15 @@ export default {
           this.$router.push({ name: 'orderInfo', params: { id: response.data.id } });
         })
         .catch((error) => {
-          this.formError = error.response.data.error.request || {};
-          this.formErrorMessage = error.response.data.error.message;
+          const errorData = error.response && error.response.data
+            ? error.response.data.error
+            : null;
+          this.formError = (errorData && errorData.request) || {};
+          this.formErrorMessage = (errorData && errorData.message)
+            || 'Не удалось отправить заявку. Попробуйте еще раз';
+        })
+        .then(() => {
+          this.orderSending = false;
         });
     },
   },

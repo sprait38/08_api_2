@@ -7,7 +7,7 @@
 /* eslint-disable no-shadow */
 import Vue from 'vue';
 import Vuex from 'vuex';
-import axios, { Axios } from 'axios';
+import axios from 'axios';
 import { API_BASE_URL } from '../config';
 
 Vue.use(Vuex);
@@ -28,9 +28,9 @@ export default new Vuex.Store({
       state.cartProductsData = [];
     },
     updateCartProductAmount(state, { productId, amount }) {
-      const item = state.cartProducts.find((item) => item.productId === productId);
-      if (item) {
-        item.amount = amount;
+      const cartItem = state.cartProducts.find((item) => item.productId === productId);
+      if (cartItem) {
+        cartItem.amount = amount;
       }
     },
     deleteCartProduct(state, productId) {
@@ -51,16 +51,22 @@ export default new Vuex.Store({
   },
   getters: {
     cartDetailProducts(state) {
-      return state.cartProducts.map((item) => {
-        const { product } = state.cartProductsData.find((p) => p.product.id === item.productId);
-        return {
-          ...item,
-          product: {
-            ...product,
-            image: product.image.file.url,
-          },
-        };
-      });
+      return state.cartProducts
+        .map((item) => {
+          const cartItem = state.cartProductsData.find((p) => p.product.id === item.productId);
+          if (!cartItem) {
+            return null;
+          }
+          const { product } = cartItem;
+          return {
+            ...item,
+            product: {
+              ...product,
+              image: product.image && product.image.file ? product.image.file.url : '',
+            },
+          };
+        })
+        .filter((item) => item !== null);
     },
     cartTotalPrice(state, getters) {
       return getters.cartDetailProducts.reduce((acc, item) => (item.product.price * item.amount) + acc, 0);
@@ -95,26 +101,26 @@ export default new Vuex.Store({
         });
     },
     addProductToCart(context, { productId, amount }) {
-      return (new Promise((resolve) => setTimeout(resolve, 2000)))
-        .then(() => axios
-          .post(`${API_BASE_URL}/api/baskets/products`, {
-            productId,
-            quantity: amount,
-          }, {
-            params: {
-              userAccessKey: context.state.userAccessKey,
-            },
-          })
-          .then((response) => {
-            context.commit('updatecartProductsData', response.data.items);
-            context.commit('syncCartProducts');
-          }));
+      return axios
+        .post(`${API_BASE_URL}/api/baskets/products`, {
+          productId,
+          quantity: amount,
+        }, {
+          params: {
+            userAccessKey: context.state.userAccessKey,
+          },
+        })
+        .then((response) => {
+          context.commit('updatecartProductsData', response.data.items);
+          context.commit('syncCartProducts');
+        });
     },
     updateCartProductAmount(context, { productId, amount }) {
-      context.commit('updateCartProductAmount', { productId, amount });
-      if (amount < 1) {
-        return;
+      if (!amount || amount < 1) {
+        context.commit('syncCartProducts');
+        return Promise.resolve();
       }
+      context.commit('updateCartProductAmount', { productId, amount });
       return axios
         .put(`${API_BASE_URL}/api/baskets/products`, {
           productId,
@@ -126,6 +132,7 @@ export default new Vuex.Store({
         })
         .then((response) => {
           context.commit('updatecartProductsData', response.data.items);
+          context.commit('syncCartProducts');
         })
         .catch(() => {
           context.commit('syncCartProducts');
@@ -144,6 +151,9 @@ export default new Vuex.Store({
         })
         .then((response) => {
           context.commit('updatecartProductsData', response.data.items);
+          context.commit('syncCartProducts');
+        })
+        .catch(() => {
           context.commit('syncCartProducts');
         });
     },

@@ -7,10 +7,10 @@
     <header class="header">
       <div class="header__wrapper container">
         <span class="header__info">Каталог</span>
-        <a class="header__logo" href="#">
+        <router-link class="header__logo" :to="{ name: 'main' }">
           <img src="img/svg/logo-tech.svg" alt="Логотип интернет магазина Технозавррр" width="190" height="33">
-        </a>
-        <a class="header__tel" href="tel:8 800 600 90 09">
+        </router-link>
+        <a class="header__tel" href="tel:88006009009">
           8 800 600 90 09
         </a>
         <Cartindicator/>
@@ -90,12 +90,12 @@
         </p>
         <ul class="footer__data">
           <li>
-            <a class="footer__link" href="#" target="_blank" rel="noopener" type="application/pdf">
+            <a class="footer__link" href="#" target="_blank" rel="noopener">
               Политика конфиденциальности
             </a>
           </li>
           <li>
-            <a class="footer__link" href="#" target="_blank" rel="noopener" type="application/pdf">
+            <a class="footer__link" href="#" target="_blank" rel="noopener">
               Публичная оферта
             </a>
           </li>
@@ -121,7 +121,7 @@ export default {
       this.updateuserAccessKey(userAccessKey);
     }
     // eslint-disable-next-line no-unused-expressions
-    this.loadCart();
+    this.loadCart().catch(() => null);
   },
   methods: {
     ...mapActions(['loadCart']),

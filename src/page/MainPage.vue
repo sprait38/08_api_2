@@ -14,7 +14,7 @@
         Каталог
       </h1>
       <span class="content__info">
-        152 товара
+        {{ productsCountText }}
       </span>
     </div>
     <div class="content__catalog">
@@ -24,8 +24,8 @@
         <div v-if="productsLoading">Загрузка товаров...
           <loader object="#ff9633" color1="#ffffff" color2="#17fd3d" size="5" speed="2" bg="#343a40" objectbg="#999793" opacity="80" disableScrolling="false" name="dots"></loader>
         </div>
-        <div v-if="productsLoadingFailed">Произошла ошибка при загрзке товара
-          <button @click.prevent="loadProductes">Попробуте еще раз</button>
+        <div v-if="productsLoadingFailed">Произошла ошибка при загрузке товаров
+          <button @click.prevent="loadProducts">Попробуйте еще раз</button>
         </div>
         <ProductList :products="products" />
         <BasePaginationVue v-model="page" :count="countProducts" :per-page="productsPerPage" />
@@ -38,6 +38,7 @@
 import ProductList from '@/components/ProductList.vue';
 import BasePaginationVue from '@/components/BasePagination.vue';
 import ProductFilterVue from '@/components/ProductFilter.vue';
+import pluralize from '@/helpers/pluralize';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 
@@ -63,20 +64,23 @@ export default {
     products() {
       return this.productsData ? this.productsData.items.map((product) => ({
         ...product,
-        image: product.image.file.url,
+        image: product.image && product.image.file ? product.image.file.url : '',
       }))
         : [];
     },
     countProducts() {
       return this.productsData ? this.productsData.pagination.total : 0;
     },
+    productsCountText() {
+      return `${this.countProducts} ${pluralize(this.countProducts, ['товар', 'товара', 'товаров'])}`;
+    },
   },
   methods: {
-    loadProductes() {
+    loadProducts() {
       this.productsLoading = true;
       this.productsLoadingFailed = false;
-      clearTimeout(this.LoadProductesTimer);
-      this.LoadProductesTimer = setTimeout(() => {
+      clearTimeout(this.loadProductsTimer);
+      this.loadProductsTimer = setTimeout(() => {
         axios
           // eslint-disable-next-line quotes
           .get(`${API_BASE_URL}/api/products`, {
@@ -95,28 +99,35 @@ export default {
           .catch(() => this.productsLoadingFailed = true)
           // eslint-disable-next-line no-return-assign
           .then(() => this.productsLoading = false);
-      }, 5000);
+      }, 500);
+    },
+    onFilterChange() {
+      if (this.page !== 1) {
+        this.page = 1;
+      } else {
+        this.loadProducts();
+      }
     },
   },
   watch: {
     page() {
-      this.loadProductes();
+      this.loadProducts();
     },
     filterPriceFrom() {
-      this.loadProductes();
+      this.onFilterChange();
     },
     filterPriceTo() {
-      this.loadProductes();
+      this.onFilterChange();
     },
     filterCategoryId() {
-      this.loadProductes();
+      this.onFilterChange();
     },
     filtercolors() {
-      this.loadProductes();
+      this.onFilterChange();
     },
   },
   created() {
-    this.loadProductes();
+    this.loadProducts();
   },
 };
 </script>
